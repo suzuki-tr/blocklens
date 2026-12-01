@@ -10,12 +10,12 @@ export const palette = [
  ['green_concrete','#596b36'],['cyan_concrete','#338386'],['light_blue_concrete','#6db2d1'],
  ['blue_concrete','#415097'],['purple_concrete','#793fa0'],['magenta_concrete','#a850a0'],
  ['pink_concrete','#de90aa'],['terracotta','#ad765b'],['calcite','#eee9d9'],['deepslate_tiles','#35383e'],
- ['copper_block','#bc6c53'],['prismarine','#5b9992']
+ ['copper_block','#bc6c53'],['prismarine','#5b9992'],['light_blue_stained_glass','#80b9d0']
 ];
 const rgb = palette.map(([,hex])=>hex.slice(1).match(/../g).map(v=>parseInt(v,16)));
 function nearest(r,g,b){
  let best=Infinity, index=3;
- for(let i=11;i<palette.length;i++){
+ for(let i=11;i<rgb.length-1;i++){
   const [pr,pg,pb]=rgb[i], distance=2*(r-pr)**2+3*(g-pg)**2+(b-pb)**2;
   if(distance<best){best=distance;index=i;}
  }

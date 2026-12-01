@@ -26,8 +26,9 @@
 <div class="range-head"><label for="size">解像度</label><output id="size-value">48 ブロック</output></div>
 <input id="size" type="range" min="8" max="96" step="4" value="48">
 <div class="range-labels"><span>軽量</span><span>高精細</span></div>
+<label id="ai-option" class="ai-option"><input id="ai" type="checkbox"> AIで立体構造を推定する</label>
 <button id="generate" class="primary"><span>✦</span> ブロックを生成</button>
-<p class="privacy">画像はお使いのブラウザー内で処理されます</p>
+<p id="privacy" class="privacy">画像はお使いのブラウザー内で処理されます</p>
 </section>
 <section class="panel preview" aria-label="生成プレビュー">
 <div class="preview-head"><h2><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg> 3D プレビュー</h2><span id="status" class="badge" role="status"><i></i> サンプル</span></div>
@@ -37,6 +38,6 @@
 </div>
 <footer><span>BLOCKLENS STUDIO</span><span>Minecraft Java Edition 向け · 非公式ツール</span></footer>
 </main>
-<dialog id="help"><div class="dialog-head"><h2>使い方</h2><form method="dialog"><button aria-label="閉じる">×</button></form></div><ol><li>画像を読み込み、生成タイプと解像度を選びます。</li><li>生成後、プレビューを回転・拡大して確認します。</li><li>ダウンロードして、下記の手順でMinecraftに取り込みます。</li></ol><dl><dt>ワールド · Java Edition 1.21.4</dt><dd>ZIPを解凍し、level.dat が入ったフォルダーを Minecraft の saves フォルダーに入れます。写真の明るさを地形の高さに変換します。</dd><dt>建造物 · WorldEdit</dt><dd>.schem を WorldEdit の schematics フォルダーに入れ、<code>//schem load blocklens</code>、<code>//paste</code> を実行します。写真から被写体の輪郭を切り出し、側面・背面・屋根・床を補って建造物にします。背景との境界がはっきりした写真ほど輪郭を検出しやすくなります。</dd><dt>モブ · Java Edition 1.21.4</dt><dd>ZIPのままワールドの datapacks フォルダーに入れ、コマンド権限のある状態で <code>/reload</code> と <code>/function blocklens:spawn</code> を実行します。見た目は写真のブロック表現で、動きはブタに準じます。</dd></dl></dialog>
+<dialog id="help"><div class="dialog-head"><h2>使い方</h2><form method="dialog"><button aria-label="閉じる">×</button></form></div><ol><li>画像を読み込み、生成タイプと解像度を選びます。</li><li>生成後、プレビューを回転・拡大して確認します。</li><li>ダウンロードして、下記の手順でMinecraftに取り込みます。</li></ol><dl><dt>ワールド · Java Edition 1.21.4</dt><dd>ZIPを解凍し、level.dat が入ったフォルダーを Minecraft の saves フォルダーに入れます。写真の明るさを地形の高さに変換します。</dd><dt>建造物 · WorldEdit</dt><dd>.schem を WorldEdit の schematics フォルダーに入れ、<code>//schem load blocklens</code>、<code>//paste</code> を実行します。写真から被写体の輪郭を切り出し、側面・背面・屋根・床を補って建造物にします。AI推定を選ぶと、写真から建物の形や屋根、窓、奥行きを推定してブロックに変換します。</dd><dt>モブ · Java Edition 1.21.4</dt><dd>ZIPのままワールドの datapacks フォルダーに入れ、コマンド権限のある状態で <code>/reload</code> と <code>/function blocklens:spawn</code> を実行します。見た目は写真のブロック表現で、動きはブタに準じます。</dd></dl></dialog>
 </body>
 </html>

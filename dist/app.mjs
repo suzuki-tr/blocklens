@@ -1,10 +1,12 @@
 import {sample,photoModel,surface,color} from './model.mjs';
+import {blueprintModel} from './blueprint-model.mjs';
 import {exportModel} from './export.mjs';
 
 const $=id=>document.getElementById(id);
 const canvas=$('view'),ctx=canvas.getContext('2d');
 const defaultAngle=.66;
 let angle=defaultAngle, zoom=1, model=sample(), voxels=surface(model), bitmap, fileVersion=0;
+let pending;
 let mode='structure', outputMode='structure', scheduled=false, dragging;
 const size=$('size'), fileInput=$('file'), drop=$('drop');
 
@@ -50,6 +52,7 @@ function show(next,label){
 }
 async function loadFile(file){
  if(!file)return;
+ pending?.abort();
  const version=++fileVersion;
  bitmap?.close();bitmap=null;
  $('file-label').textContent=file.name;
@@ -70,18 +73,64 @@ for(const event of ['dragenter','dragover'])drop.addEventListener(event,e=>{e.pr
 drop.addEventListener('dragleave',()=>drop.classList.remove('active'));
 drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('active');loadFile(e.dataTransfer.files[0]);});
 function updateSize(){$('size-value').textContent=size.value+' ブロック';}
-size.addEventListener('input',updateSize);
+size.addEventListener('input',()=>{pending?.abort();updateSize();if(bitmap)status('生成待ち');});
+function updatePrivacy(){
+ $('ai-option').hidden=mode!=='structure';
+ $('privacy').textContent=mode==='structure'&&$('ai').checked?'AI生成を実行すると、縮小した画像を OpenAI に送信します':'画像はお使いのブラウザー内で処理されます';
+}
+$('ai').addEventListener('change',()=>{pending?.abort();updatePrivacy();if(bitmap)status('生成待ち');});
 for(const button of document.querySelectorAll('[data-mode]'))button.addEventListener('click',()=>{
+ pending?.abort();
  mode=button.dataset.mode;
+ updatePrivacy();
  for(const sibling of document.querySelectorAll('[data-mode]'))sibling.setAttribute('aria-pressed',String(sibling===button));
  size.max=mode==='mob'?20:96;updateSize();
  if(bitmap)status('生成待ち');
 });
-$('generate').addEventListener('click',()=>{
+function jpeg(image){
+ const ratio=Math.min(1,1024/Math.max(image.width,image.height));
+ const canvas=document.createElement('canvas');
+ canvas.width=Math.max(1,Math.round(image.width*ratio));
+ canvas.height=Math.max(1,Math.round(image.height*ratio));
+ const context=canvas.getContext('2d',{alpha:false});
+ context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);
+ context.drawImage(image,0,0,canvas.width,canvas.height);
+ return new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.86));
+}
+
+const aiErrors={
+ unconfigured:'AI生成は設定待ちです',
+ no_building:'写真から建物を見つけられませんでした',
+ busy:'AIが混み合っています。時間をおいて再試行してください',
+ timeout:'AI生成がタイムアウトしました',
+ sign_in:'AI生成にはSitesへのログインが必要です'
+};
+$('generate').addEventListener('click',async()=>{
  if(!bitmap){status('画像を選択してください');fileInput.focus();return;}
- const next=photoModel(bitmap,mode,Number(size.value));
- if(!next.data.some(Boolean)){status('画像に表示できる画素がありません');return;}
- show(next,'生成済み');
+ const resolution=Number(size.value);
+ if(mode!=='structure'||!$('ai').checked){
+  const next=photoModel(bitmap,mode,resolution);
+  if(!next.data.some(Boolean)){status('画像に表示できる画素がありません');return;}
+  show(next,'生成済み');return;
+ }
+ const controller=new AbortController();
+ pending=controller;
+ const button=$('generate');button.disabled=true;
+ status('AIで推定中…');
+ try{
+  const image=await jpeg(bitmap);
+  if(controller.signal.aborted)return;
+  if(!image)throw new Error('image');
+  const response=await fetch('/api/structure',{method:'POST',body:image,signal:controller.signal});
+  const data=await response.json();
+  if(controller.signal.aborted)return;
+  if(!response.ok){status(aiErrors[data.error]??'AI生成に失敗しました');return;}
+  show(blueprintModel(data,resolution),'AI生成済み');
+ }catch{
+  if(!controller.signal.aborted)status('AI生成に失敗しました');
+ }finally{
+  if(pending===controller){pending=undefined;button.disabled=false;}
+ }
 });
 $('export').addEventListener('click',async()=>{
  const button=$('export');button.disabled=true;
