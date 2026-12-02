@@ -1,39 +1,6 @@
 import {palette} from './model.mjs';
 
 const utf8=new TextEncoder();
-const named=id=>'minecraft:'+palette[id][0];
-const T={byte:1,short:2,int:3,long:4,float:5,double:6,bytes:7,string:8,list:9,compound:10,ints:11,longs:12};
-const tag=(type,value)=>[T[type],value];
-const byte=v=>tag('byte',v), int=v=>tag('int',v), long=v=>tag('long',v), str=v=>tag('string',v);
-const list=(type,v)=>tag('list',[T[type],v]);
-function nbt(value){
- const out=[];
- function number(n,b){for(let i=b-1;i>=0;i--)out.push((n>>>(i*8))&255);}
- function string(s){const b=utf8.encode(s);number(b.length,2);for(const x of b)out.push(x);}
- function valueOf(type,v){
-  if(type===T.byte||type===T.short||type===T.int){number(v,2**(type-1));return;}
-  if(type===T.long){const bits=BigInt.asUintN(64,BigInt(v));number(Number(bits>>32n),4);number(Number(bits&0xffffffffn),4);return;}
-  if(type===T.float||type===T.double){
-   const bytes=new Uint8Array(type===T.float?4:8), view=new DataView(bytes.buffer);
-   if(type===T.float)view.setFloat32(0,v);else view.setFloat64(0,v);
-   for(const x of bytes)out.push(x);return;
-  }
-  if(type===T.string){string(v);return;}
-  if(type===T.compound){
-   for(const [key,[id,item]] of Object.entries(v)){out.push(id);string(key);valueOf(id,item);}
-   out.push(0);return;
-  }
-  if(type===T.list){out.push(v[0]);number(v[1].length,4);for(const item of v[1])valueOf(v[0],item);return;}
-  const itemType=type===T.bytes?T.byte:type===T.ints?T.int:T.long;
-  number(v.length,4);for(const item of v)valueOf(itemType,item);
- }
- out.push(T.compound);string('');valueOf(T.compound,value);
- return Uint8Array.from(out);
-}
-async function compress(bytes,format){
- const stream=new Blob([bytes]).stream().pipeThrough(new CompressionStream(format));
- return new Uint8Array(await new Response(stream).arrayBuffer());
-}
 const nextCrc=Array.from({length:256},(_,i)=>{
  let n=i;for(let b=0;b<8;b++)n=n&1?(n>>>1)^0xedb88320:n>>>1;return n;
 });
@@ -60,97 +27,152 @@ function zip(files){
  e.setUint32(0,0x06054b50,true);e.setUint16(8,directory.length,true);e.setUint16(10,directory.length,true);e.setUint32(12,dirSize,true);e.setUint32(16,offset,true);
  return new Blob([...entries,...directory,end],{type:'application/zip'});
 }
-const dataVersion=4189;
-async function schematic(m){
- const ids=Array.from(new Set(m.data).add(0)), positions=new Map(ids.map((id,i)=>[id,i]));
- const bytes=m.data.map(id=>positions.get(id));
- const root={Version:int(3),DataVersion:int(dataVersion),Width:tag('short',m.w),Height:tag('short',m.h),Length:tag('short',m.d),Offset:tag('ints',[0,0,0]),Blocks:tag('compound',{
-  Palette:tag('compound',Object.fromEntries(ids.map((id,i)=>[named(id),int(i)]))),
-  Data:tag('bytes',bytes),BlockEntities:list('compound',[])
- })};
- return new Blob([await compress(nbt({Schematic:tag('compound',root)}),'gzip')],{type:'application/gzip'});
-}
-function mob(m){
- const blocks=[];
- const scale=1.6/Math.max(m.w,m.h);
- for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++){
-  const id=m.get(x,y,0);if(!id)continue;
-  const position=[(x-m.w/2)*scale,y*scale-.42,-scale].map(v=>v.toFixed(5)+'f').join(',');
-  const unit=scale.toFixed(5)+'f';
-  blocks.push('{id:"minecraft:block_display",block_state:{Name:"'+named(id)+'"},transformation:{translation:['+position+'],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:['+unit+','+unit+','+(scale*2).toFixed(5)+'f]}}');
+
+const types={byte:1,int:3,string:8,list:9,compound:10};
+const tag=(type,value)=>[types[type],value];
+const int=value=>tag('int',value), str=value=>tag('string',value);
+const compound=value=>tag('compound',value);
+const list=(type,values)=>tag('list',[types[type],values]);
+
+function bedrockNbt(root){
+ const out=[];
+ function number(value,width){for(let i=0;i<width;i++)out.push((value>>>(8*i))&255);}
+ function string(value){
+  const bytes=utf8.encode(value);
+  number(bytes.length,2);
+  for(const byte of bytes)out.push(byte);
  }
- return zip({
-  'pack.mcmeta':JSON.stringify({pack:{pack_format:61,description:'Blocklens photo mob · Minecraft Java 1.21.4'}}),
-  'data/blocklens/function/spawn.mcfunction':'summon minecraft:pig ~ ~ ~ {PersistenceRequired:1b,active_effects:[{id:"minecraft:invisibility",amplifier:0b,duration:-1,show_particles:0b}],Passengers:['+blocks.join(',')+']}\n'
+ function write(type,value){
+  if(type===types.byte){number(value,1);return;}
+  if(type===types.int){number(value,4);return;}
+  if(type===types.string){string(value);return;}
+  if(type===types.list){
+   const [element,items]=value;
+   out.push(element);number(items.length,4);
+   for(const item of items)write(element,item);
+   return;
+  }
+  for(const [key,[kind,item]] of Object.entries(value)){
+   out.push(kind);string(key);write(kind,item);
+  }
+  out.push(0);
+ }
+ out.push(types.compound);string('');write(types.compound,root);
+ return Uint8Array.from(out);
+}
+
+function permutation(id){
+ const [name]=palette[id][0].split('[');
+ const states=name==='oak_leaves'?{persistent_bit:tag('byte',1),update_bit:tag('byte',0)}:{};
+ if(name==='water')states.liquid_depth=int(0);
+ return {name:str('minecraft:'+name),states:compound(states),version:int(18168865)};
+}
+
+function structure(m,start,size,keepAir){
+ const [ox,oy,oz]=start,[w,h,d]=size;
+ const blocks=new Int32Array(w*h*d), ids=new Map();
+ const liquids=new Int32Array(blocks.length).fill(-1);
+ let index=0;
+ // Bedrock orders each layer with Z changing fastest, then Y, then X.
+ for(let x=0;x<w;x++)for(let y=0;y<h;y++)for(let z=0;z<d;z++){
+  const id=m.get(ox+x,oy+y,oz+z);
+  if(!id&&!keepAir){blocks[index++]=-1;continue;}
+  if(!ids.has(id))ids.set(id,ids.size);
+  blocks[index++]=ids.get(id);
+ }
+ return bedrockNbt({
+  format_version:int(1),size:list('int',size),structure_world_origin:list('int',[0,0,0]),
+  structure:compound({
+   block_indices:list('list',[[types.int,blocks],[types.int,liquids]]),entities:list('compound',[]),
+   palette:compound({default:compound({
+    block_palette:list('compound',[...ids.keys()].map(permutation)),block_position_data:compound({})
+   })})
+  })
  });
 }
-function packed(values,bits){
- const per=Math.floor(64/bits), words=Array(Math.ceil(values.length/per)).fill(0n);
- for(let i=0;i<values.length;i++)words[Math.floor(i/per)]|=BigInt(values[i])<<BigInt((i%per)*bits);
- return words;
+
+function manifest(name,type,dependencies){
+ const version=[1,0,0];
+ const data={format_version:2,header:{name,description:'Generated by Blocklens Studio',uuid:crypto.randomUUID(),version,min_engine_version:[1,21,60]},
+  modules:[{type,uuid:crypto.randomUUID(),version}]};
+ if(dependencies)data.dependencies=dependencies;
+ return data;
 }
-function state(id){
- const [name,properties]=named(id).split('[');
- const result={Name:str(name)};
- if(properties)result.Properties=tag('compound',Object.fromEntries(properties.slice(0,-1).split(',').map(pair=>{
-  const [key,value]=pair.split('=');return [key,str(value)];
- })));
- return result;
-}
-async function chunk(m,cx,cz){
- const base=64, minY=-64, sections=[], heights=new Uint16Array(256);
- for(let sy=-4;sy<20;sy++){
-  const indices=new Uint8Array(4096), ids=[], local=new Map();
-  for(let yy=0;yy<16;yy++)for(let z=0;z<16;z++)for(let x=0;x<16;x++){
-   const y=sy*16+yy;
-   const id=m.get(cx*16+x,y-base,cz*16+z);
-   if(!local.has(id)){local.set(id,ids.length);ids.push(id);}
-   indices[(yy*16+z)*16+x]=local.get(id);
-   if(id)heights[z*16+x]=y-minY+1;
+function relative(value){return value?'~'+value:'~';}
+function structurePack(m,mode){
+ const terrain=mode==='world', key=terrain?'terrain':'build';
+ const files={'manifest.json':JSON.stringify(manifest(terrain?'Blocklens Terrain':'Blocklens Building','data'))};
+ const commands=[];
+ for(let x=0;x<m.w;x+=64)for(let y=0;y<m.h;y+=64)for(let z=0;z<m.d;z+=64){
+  const start=[x,y,z],size=[m.w-x,m.h-y,m.d-z].map(n=>Math.min(n,64));
+  if(terrain){
+   let occupied=false;
+   for(let xx=x;xx<x+size[0]&&!occupied;xx++)for(let yy=y;yy<y+size[1]&&!occupied;yy++)for(let zz=z;zz<z+size[2];zz++){
+    if(m.get(xx,yy,zz)){occupied=true;break;}
+   }
+   if(!occupied)continue;
   }
-  const blocks={palette:list('compound',ids.map(state))};
-  if(ids.length>1)blocks.data=tag('longs',packed(indices,Math.max(4,Math.ceil(Math.log2(ids.length)))));
-  sections.push({Y:byte(sy),block_states:tag('compound',blocks),biomes:tag('compound',{palette:list('string',['minecraft:plains'])})});
+  const name=commands.length===0?key:key+'_'+commands.length;
+  files['structures/blocklens/'+name+'.mcstructure']=structure(m,start,size,!terrain);
+  commands.push('structure load blocklens:'+name+' '+start.map(relative).join(' '));
  }
- const heightmaps=packed(heights,9);
- const maps=Object.fromEntries(['WORLD_SURFACE','OCEAN_FLOOR','MOTION_BLOCKING','MOTION_BLOCKING_NO_LEAVES'].map(key=>[key,tag('longs',heightmaps)]));
- const root={DataVersion:int(dataVersion),xPos:int(cx),yPos:int(-4),zPos:int(cz),Status:str('minecraft:full'),LastUpdate:long(0),InhabitedTime:long(0),sections:list('compound',sections),Heightmaps:tag('compound',maps),block_entities:list('compound',[]),block_ticks:list('compound',[]),fluid_ticks:list('compound',[]),PostProcessing:list('list',[]),structures:tag('compound',{starts:tag('compound',{}),References:tag('compound',{})})};
- return compress(nbt(root),'deflate');
+ if(!commands.length)throw new Error('Empty terrain');
+ files['functions/blocklens/'+key+'.mcfunction']=commands.join('\n')+'\n';
+ return {blob:zip(files),name:'blocklens-'+key+'.mcpack'};
 }
-async function world(m){
- const tasks=[];
- for(let z=0;z<Math.ceil(m.d/16);z++)for(let x=0;x<Math.ceil(m.w/16);x++)tasks.push(chunk(m,x,z).then(bytes=>({bytes,x,z})));
- const chunks=await Promise.all(tasks);
- let sector=2;
- for(const entry of chunks){entry.sector=sector;entry.count=Math.ceil((entry.bytes.length+5)/4096);sector+=entry.count;}
- const region=new Uint8Array(sector*4096), view=new DataView(region.buffer);
- for(const {bytes,x,z,sector,count} of chunks){
-  const index=(x+z*32)*4;
-  view.setUint32(index,sector*256+count);view.setUint32(index+4096,Math.floor(Date.now()/1000));
-  view.setUint32(sector*4096,bytes.length+1);region[sector*4096+4]=2;region.set(bytes,sector*4096+5);
+
+async function mobPack(m){
+ const behavior=manifest('Blocklens Photo Mob · Behavior','data');
+ const resource=manifest('Blocklens Photo Mob · Resources','resources');
+ behavior.dependencies=[{uuid:resource.header.uuid,version:resource.header.version}];
+ const canvas=document.createElement('canvas');
+ canvas.width=64;canvas.height=1;
+ const context=canvas.getContext('2d');
+ for(const [i,[,color]] of palette.entries()){
+  context.fillStyle=color;context.fillRect(i,0,1,1);
  }
- let sx=Math.floor(m.w/2),sz=Math.floor(m.d/2),sy=-1,distance=Infinity;
- for(let z=0;z<m.d;z++)for(let x=0;x<m.w;x++){
-  const d=(x-m.w/2)**2+(z-m.d/2)**2;if(d>=distance)continue;
-  for(let y=m.h-1;y>=0;y--)if(m.get(x,y,z)){sx=x;sz=z;sy=65+y;distance=d;break;}
+ const image=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+ if(!image)throw new Error('Cannot encode mob texture');
+ const identifier='blocklens:photo_mob';
+ const cubes=[], unit=24/Math.max(m.w,m.h);
+ for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++){
+  const id=m.get(x,y,0);
+  if(!id)continue;
+  const uv=Object.fromEntries(['north','south','east','west','up','down'].map(face=>[face,{uv:[id,0],uv_size:[1,1]}]));
+  cubes.push({origin:[(x-m.w/2)*unit,y*unit,-unit],size:[unit,unit,unit*2],uv});
  }
- const dimension=(type,generator)=>tag('compound',{type:str('minecraft:'+type),generator:tag('compound',generator)});
- const noise=(settings,biome)=>({type:str('minecraft:noise'),settings:str('minecraft:'+settings),biome_source:tag('compound',biome)});
- const dimensions={
-  'minecraft:overworld':dimension('overworld',{type:str('minecraft:flat'),settings:tag('compound',{biome:str('minecraft:the_void'),features:byte(0),lakes:byte(0),structure_overrides:list('string',[]),layers:list('compound',[{height:int(1),block:str('minecraft:bedrock')}])})}),
-  'minecraft:the_nether':dimension('the_nether',noise('nether',{type:str('minecraft:multi_noise'),preset:str('minecraft:nether')})),
-  'minecraft:the_end':dimension('the_end',noise('end',{type:str('minecraft:the_end')}))
- };
- const level={Data:tag('compound',{
-  DataVersion:int(dataVersion),version:int(19133),Version:tag('compound',{Id:int(dataVersion),Name:str('1.21.4'),Series:str('main'),Snapshot:byte(0)}),
-  LevelName:str('Blocklens World'),LastPlayed:long(Date.now()),GameType:int(1),allowCommands:byte(1),initialized:byte(1),hardcore:byte(0),Difficulty:byte(1),
-  SpawnX:int(sx),SpawnY:int(sy),SpawnZ:int(sz),SpawnAngle:tag('float',0),GameRules:tag('compound',{spawnRadius:str('0')}),
-  WorldGenSettings:tag('compound',{seed:long(0),generate_features:byte(0),bonus_chest:byte(0),dimensions:tag('compound',dimensions)})
- })};
- return zip({'Blocklens World/level.dat':await compress(nbt(level),'gzip'),'Blocklens World/region/r.0.0.mca':region});
+ const json=JSON.stringify;
+ const bp=zip({
+  'manifest.json':json(behavior),
+  'entities/photo_mob.json':json({format_version:'1.21.60','minecraft:entity':{
+   description:{identifier,is_spawnable:true,is_summonable:true,is_experimental:false},
+   components:{
+    'minecraft:type_family':{family:['blocklens','mob']},'minecraft:health':{value:10,max:10},
+    'minecraft:collision_box':{width:Math.max(.25,m.w*unit/16),height:Math.max(.25,m.h*unit/16)},
+    'minecraft:physics':{},'minecraft:movement':{value:.23},'minecraft:movement.basic':{},
+    'minecraft:navigation.walk':{avoid_water:true,can_path_over_water:false},'minecraft:jump.static':{},
+    'minecraft:behavior.random_stroll':{priority:4,speed_multiplier:1},'minecraft:behavior.random_look_around':{priority:6}
+   }
+  }})
+ });
+ const rp=zip({
+  'manifest.json':json(resource),
+  'entity/photo_mob.entity.json':json({format_version:'1.10.0','minecraft:client_entity':{
+   description:{identifier,materials:{default:'entity_alphatest'},textures:{default:'textures/entity/blocklens_photo'},
+    geometry:{default:'geometry.blocklens.photo_mob'},render_controllers:['controller.render.default'],
+    spawn_egg:{base_color:'#587B3E',overlay_color:'#CEECA2'}}
+  }}),
+  'models/entity/photo_mob.geo.json':json({format_version:'1.12.0','minecraft:geometry':[{
+   description:{identifier:'geometry.blocklens.photo_mob',texture_width:64,texture_height:1,visible_bounds_width:3,visible_bounds_height:3,visible_bounds_offset:[0,1,0]},
+   bones:[{name:'root',pivot:[0,0,0],cubes}]
+  }]}),
+  'textures/entity/blocklens_photo.png':new Uint8Array(await image.arrayBuffer()),
+  'texts/en_US.lang':'entity.blocklens:photo_mob.name=Blocklens Photo Mob\nitem.spawn_egg.entity.blocklens:photo_mob.name=Spawn Blocklens Photo Mob\n'
+ });
+ return {blob:zip({'blocklens-behavior.mcpack':new Uint8Array(await bp.arrayBuffer()),
+  'blocklens-resources.mcpack':new Uint8Array(await rp.arrayBuffer())}),name:'blocklens-mob.mcaddon'};
 }
+
 export async function exportModel(model,mode){
- if(mode==='world')return {blob:await world(model),name:'blocklens-world.zip'};
- if(mode==='mob')return {blob:mob(model),name:'blocklens-mob.zip'};
- return {blob:await schematic(model),name:'blocklens.schem'};
+ return mode==='mob'?mobPack(model):structurePack(model,mode);
 }
