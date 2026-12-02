@@ -65,7 +65,7 @@ function permutation(id){
  const [name]=palette[id][0].split('[');
  const states=name==='oak_leaves'?{persistent_bit:tag('byte',1),update_bit:tag('byte',0)}:{};
  if(name==='water')states.liquid_depth=int(0);
- return {name:str('minecraft:'+name),states:compound(states),version:int(18168865)};
+ return {name:str('minecraft:'+(name==='terracotta'?'hardened_clay':name)),states:compound(states),version:int(18168865)};
 }
 
 function structure(m,start,size,keepAir){
