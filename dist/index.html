@@ -11,24 +11,35 @@
 <body>
 <header><div class="brand"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg></span><span>BLOCKLENS<span class="studio">STUDIO</span></span></div><button id="guide" class="guide"><span>ⓘ</span> 使い方</button></header>
 <main>
-<section class="intro"><div class="eyebrow"><i></i> PHOTO TO MINECRAFT</div><h1>写真を、<em>ブロックの世界へ。</em></h1><p>お気に入りの写真から、Minecraftで使えるワールド・建造物・モブを生成。</p></section>
+<section class="intro"><div class="eyebrow"><i></i> PHOTO TO MINECRAFT</div><h1>写真を、<em>ブロックの世界へ。</em></h1><p>写真や建造物の設計図から、Minecraftで使えるブロック作品を生成。</p></section>
 <div class="workspace">
 <section class="panel controls" aria-label="生成設定">
-<div class="step"><span>01</span><h2>画像を読み込む</h2></div>
-<label class="drop" id="drop" for="file"><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif"><span class="upload-icon">↑</span><strong id="file-label">クリックまたは画像をドロップ</strong><small id="upload-note">PNG / JPG / WEBP など · 最大20 MB</small></label>
-<div class="step second"><span>02</span><h2>生成タイプ</h2></div>
+<div class="step"><span>01</span><h2>生成タイプ</h2></div>
 <div class="modes" role="group" aria-label="生成タイプ">
 <button data-mode="world" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m2 18 6-10 4 6 4-8 6 12zM6.5 11l1.5 2 1.5-2m5-.5 1.5 2 1.4-2"/></svg>ワールド</button>
 <button data-mode="structure" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 21V9h3v3h3V4h3v3h3V4h3v8h3v9zM10 21v-4h4v4"/></svg>建造物</button>
 <button data-mode="mob" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h2m4 0h2m-7 6h6m-3-3v5"/></svg>モブ</button>
 </div>
+<div class="step second"><span>02</span><h2 id="input-heading">設計図を入力</h2></div>
+<label id="structure-source" class="input-method" for="source">入力方法
+<select id="source"><option value="json">ChatGPTの設計図（JSON）</option><option value="photo">写真から簡易生成</option></select>
+</label>
+<div id="json-input">
+<p class="input-note">指示文をコピーし、写真と一緒にChatGPTへ送ります。返されたJSONを下に貼り付けてください。</p>
+<button id="show-prompt" class="guide" type="button">ChatGPTへの指示文を表示</button>
+<label for="blueprint" class="blueprint-label">建造物の設計図（JSON）</label>
+<textarea id="blueprint" rows="5" maxlength="50000" spellcheck="false" placeholder='{"parts": [...]}' aria-describedby="blueprint-error"></textarea>
+<p id="blueprint-error" class="input-error" role="alert" hidden></p>
+</div>
+<div id="photo-input" hidden>
+<label class="drop" id="drop" for="file"><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif"><span class="upload-icon">↑</span><strong id="file-label">クリックまたは画像をドロップ</strong><small id="upload-note">PNG / JPG / WEBP など · 最大20 MB</small></label>
+</div>
 <div class="step third"><span>03</span><h2>生成オプション</h2></div>
 <div class="range-head"><label for="size">解像度</label><output id="size-value">48 ブロック</output></div>
 <input id="size" type="range" min="8" max="96" step="4" value="48">
 <div class="range-labels"><span>軽量</span><span>高精細</span></div>
-<label id="ai-option" class="ai-option"><input id="ai" type="checkbox"> AIで立体構造を推定する</label>
 <button id="generate" class="primary"><span>✦</span> ブロックを生成</button>
-<p id="privacy" class="privacy">画像はお使いのブラウザー内で処理されます</p>
+<p id="privacy" class="privacy">設計図はお使いのブラウザー内で処理されます</p>
 </section>
 <section class="panel preview" aria-label="生成プレビュー">
 <div class="preview-head"><h2><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg> 3D プレビュー</h2><span id="status" class="badge" role="status"><i></i> サンプル</span></div>
@@ -38,6 +49,12 @@
 </div>
 <footer><span>BLOCKLENS STUDIO</span><span>Minecraft Java Edition 向け · 非公式ツール</span></footer>
 </main>
-<dialog id="help"><div class="dialog-head"><h2>使い方</h2><form method="dialog"><button aria-label="閉じる">×</button></form></div><ol><li>画像を読み込み、生成タイプと解像度を選びます。</li><li>生成後、プレビューを回転・拡大して確認します。</li><li>ダウンロードして、下記の手順でMinecraftに取り込みます。</li></ol><dl><dt>ワールド · Java Edition 1.21.4</dt><dd>ZIPを解凍し、level.dat が入ったフォルダーを Minecraft の saves フォルダーに入れます。写真の明るさを地形の高さに変換します。</dd><dt>建造物 · WorldEdit</dt><dd>.schem を WorldEdit の schematics フォルダーに入れ、<code>//schem load blocklens</code>、<code>//paste</code> を実行します。写真から被写体の輪郭を切り出し、側面・背面・屋根・床を補って建造物にします。AI推定を選ぶと、写真から建物の形や屋根、窓、奥行きを推定してブロックに変換します。</dd><dt>モブ · Java Edition 1.21.4</dt><dd>ZIPのままワールドの datapacks フォルダーに入れ、コマンド権限のある状態で <code>/reload</code> と <code>/function blocklens:spawn</code> を実行します。見た目は写真のブロック表現で、動きはブタに準じます。</dd></dl></dialog>
+<dialog id="help"><div class="dialog-head"><h2>使い方</h2><form method="dialog"><button aria-label="閉じる">×</button></form></div><ol><li>生成タイプと解像度を選び、建造物の設計図または画像を入力します。</li><li>生成後、プレビューを回転・拡大して確認します。</li><li>ダウンロードして、下記の手順でMinecraftに取り込みます。</li></ol><dl><dt>ワールド · Java Edition 1.21.4</dt><dd>ZIPを解凍し、level.dat が入ったフォルダーを Minecraft の saves フォルダーに入れます。写真の明るさを地形の高さに変換します。</dd><dt>建造物 · WorldEdit</dt><dd>.schem を WorldEdit の schematics フォルダーに入れ、<code>//schem load blocklens</code>、<code>//paste</code> を実行します。「ChatGPTへの指示文を表示」から指示文をコピーします。写真と一緒にChatGPTに送って、返されたJSONを貼り付けると、建造物を生成できます。</dd><dt>モブ · Java Edition 1.21.4</dt><dd>ZIPのままワールドの datapacks フォルダーに入れ、コマンド権限のある状態で <code>/reload</code> と <code>/function blocklens:spawn</code> を実行します。見た目は写真のブロック表現で、動きはブタに準じます。</dd></dl></dialog>
+<dialog id="prompt-dialog" aria-labelledby="prompt-heading">
+<div class="dialog-head"><h2 id="prompt-heading">ChatGPTへの指示文</h2><form method="dialog"><button aria-label="閉じる">×</button></form></div>
+<p>ChatGPTで建物の写真を添付し、この指示文を送信してください。</p>
+<textarea id="prompt-text" rows="13" readonly aria-label="ChatGPTへ送る指示文"></textarea>
+<div class="prompt-actions"><button id="copy-prompt" class="export" type="button">指示文をコピー</button><span id="copy-status" role="status"></span></div>
+</dialog>
 </body>
 </html>
