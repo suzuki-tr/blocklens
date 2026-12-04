@@ -22,7 +22,7 @@
 </div>
 <div class="step second"><span>02</span><h2 id="input-heading">設計図を入力</h2></div>
 <label id="structure-source" class="input-method" for="source">入力方法
-<select id="source"><option value="json">ChatGPTの設計図（JSON）</option><option value="photo">写真から簡易生成</option></select>
+<select id="source"><option value="json">ChatGPTの設計図（JSON）</option><option value="parts">パーツを組み合わせる</option><option value="photo">写真から簡易生成</option></select>
 </label>
 <div id="json-input">
 <p class="input-note">指示文をコピーし、写真と一緒にChatGPTへ送ります。返されたJSONを下に貼り付けてください。</p>
@@ -31,14 +31,34 @@
 <textarea id="blueprint" rows="5" maxlength="50000" spellcheck="false" placeholder='{"parts": [...]}' aria-describedby="blueprint-error"></textarea>
 <p id="blueprint-error" class="input-error" role="alert" hidden></p>
 </div>
+<section id="parts-input" aria-label="建築パーツ" hidden>
+<p class="input-note">見本の家を編集するか、パーツを追加して組み立てます。</p>
+<div class="part-add"><label for="part-preset">パーツ見本<select id="part-preset"></select></label><button id="part-add" class="guide" type="button">＋ 追加</button></div>
+<label class="blueprint-label" for="part-list">配置済みパーツ<select id="part-list"></select></label>
+<div id="part-editor" class="part-editor">
+<p class="input-note">座標と大きさはブロック単位。＋Zが正面、＋Yが上です。</p>
+<div class="part-fields">
+<label>X<input id="part-x" type="number" min="0" max="95" step="1"></label>
+<label>Y<input id="part-y" type="number" min="0" max="95" step="1"></label>
+<label>Z<input id="part-z" type="number" min="0" max="95" step="1"></label>
+<label>幅<input id="part-w" type="number" min="1" max="96" step="1"></label>
+<label>高さ<input id="part-h" type="number" min="1" max="96" step="1"></label>
+<label>奥行き<input id="part-d" type="number" min="1" max="96" step="1"></label>
+</div>
+<label id="part-material-label" class="blueprint-label" for="part-material">材質<select id="part-material"></select></label>
+<div class="part-actions"><button id="part-rotate" class="guide" type="button">90°回転</button><button id="part-copy" class="guide" type="button">複製</button><button id="part-remove" class="guide" type="button">削除</button></div>
+</div>
+</section>
 <div id="photo-input" hidden>
 <label class="drop" id="drop" for="file"><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif"><span class="upload-icon">↑</span><strong id="file-label">クリックまたは画像をドロップ</strong><small id="upload-note">PNG / JPG / WEBP など · 最大20 MB</small></label>
 </div>
+<div id="generate-settings">
 <div class="step third"><span>03</span><h2>生成オプション</h2></div>
 <div class="range-head"><label for="size">解像度</label><output id="size-value">48 ブロック</output></div>
 <input id="size" type="range" min="8" max="96" step="4" value="48">
 <div class="range-labels"><span>軽量</span><span>高精細</span></div>
 <button id="generate" class="primary"><span>✦</span> ブロックを生成</button>
+</div>
 <p id="privacy" class="privacy">設計図はお使いのブラウザー内で処理されます</p>
 </section>
 <section class="panel preview" aria-label="生成プレビュー">
@@ -49,7 +69,7 @@
 </div>
 <footer><span>BLOCKLENS STUDIO</span><span>Minecraft Bedrock Edition 向け · 非公式ツール</span></footer>
 </main>
-<dialog id="help"><div class="dialog-head"><h2>使い方</h2><form method="dialog"><button aria-label="閉じる">×</button></form></div><ol><li>生成タイプと解像度を選び、建造物の設計図または画像を入力します。</li><li>生成後、プレビューを回転・拡大して確認します。</li><li>ダウンロードして、下記の手順でMinecraftに取り込みます。</li></ol><p>ダウンロードしたファイルをMinecraft Bedrockで開き、対象ワールドの設定で該当するパックを有効にします。ファイルの取り込み方法は端末によって異なります。コマンドの実行にはチートと権限が必要です。再生成した場合は同じ種類の古いパックを無効にしてください。</p><dl>
+<dialog id="help"><div class="dialog-head"><h2>使い方</h2><form method="dialog"><button aria-label="閉じる">×</button></form></div><ol><li>生成タイプを選び、写真や設計図を入力するか、建造物モードでパーツを組み合わせます。</li><li>生成後、プレビューを回転・拡大して確認します。</li><li>ダウンロードして、下記の手順でMinecraftに取り込みます。</li></ol><p>ダウンロードしたファイルをMinecraft Bedrockで開き、対象ワールドの設定で該当するパックを有効にします。ファイルの取り込み方法は端末によって異なります。コマンドの実行にはチートと権限が必要です。再生成した場合は同じ種類の古いパックを無効にしてください。</p><dl>
 <dt>地形 · .mcpack</dt><dd>写真の明るさを高さに変換した地形を、既存または新規ワールドに配置します。ビヘイビアーパックを有効にして、配置の起点で <code>/function blocklens/terrain</code> を実行します。</dd>
 <dt>建造物 · .mcpack</dt><dd>ビヘイビアーパックを有効にし、配置の起点で <code>/function blocklens/build</code> を実行します。建物の範囲内は空気を含めて上書きします。空き地で実行してください。</dd>
 <dt>モブ · .mcaddon</dt><dd>ビヘイビアーパックとリソースパックを有効にし、<code>/summon blocklens:photo_mob</code> を実行します。写真をブロック風の見た目にした、歩き回るモブです。</dd></dl></dialog>

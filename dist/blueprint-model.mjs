@@ -3,14 +3,19 @@ import {validateBlueprint} from './blueprint.mjs';
 
 export function blueprintModel(plan,size){
  if(!validateBlueprint(plan)||!plan.parts.length)throw new Error('Invalid building plan');
- const positive=plan.parts.filter(part=>part.operation!=='cut');
+ return renderParts(plan.parts,size);
+}
+
+export function renderParts(parts,size){
+ const positive=parts.filter(part=>part.operation!=='cut');
+ if(!positive.length)return grid(1,1,1);
  const axes=['x','y','z'];
  const min=axes.map(axis=>Math.min(...positive.map(part=>part[axis+'0'])));
  const max=axes.map(axis=>Math.max(...positive.map(part=>part[axis+'1'])));
- const scale=size/Math.max(...max.map((n,i)=>n-min[i]));
+ const scale=size===undefined?1:size/Math.max(...max.map((n,i)=>n-min[i]));
  const model=grid(...max.map((n,i)=>Math.max(1,Math.ceil((n-min[i])*scale))));
  const ordered=[...positive.filter(part=>part.material!=='light_blue_stained_glass'),
-  ...plan.parts.filter(part=>part.operation==='cut'),
+  ...parts.filter(part=>part.operation==='cut'),
   ...positive.filter(part=>part.material==='light_blue_stained_glass')];
  for(const part of ordered){
   const start=axes.map((axis,i)=>Math.max(0,Math.floor((part[axis+'0']-min[i])*scale)));
@@ -38,6 +43,6 @@ export function blueprintModel(plan,size){
    }
   }
  }
- if(!model.data.some(Boolean))throw new Error('Empty building plan');
+ if(size!==undefined&&!model.data.some(Boolean))throw new Error('Empty building plan');
  return model;
 }

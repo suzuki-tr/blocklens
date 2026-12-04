@@ -1,5 +1,6 @@
 import {sample,photoModel,surface,color} from './model.mjs';
 import {blueprintPrompt,parseBlueprint} from './blueprint.mjs';
+import {initPartsEditor} from './parts.mjs';
 import {blueprintModel} from './blueprint-model.mjs';
 import {exportModel} from './export.mjs';
 
@@ -44,8 +45,10 @@ function draw(){
 }
 function render(){if(!scheduled){scheduled=true;requestAnimationFrame(draw);}}
 function status(message){$('status').lastChild.textContent=' '+message;}
-function show(next,label){
- model=next;voxels=surface(model);outputMode=mode;zoom=1;angle=mode==='mob'?.24:defaultAngle;
+function show(next,label,reset=true){
+ model=next;voxels=surface(model);outputMode=mode;
+ if(reset){zoom=1;angle=mode==='mob'?.24:defaultAngle;}
+ $('export').disabled=!voxels.length;
  $('dimensions').textContent=[model.w,model.h,model.d].join(' × ');
  $('count').textContent=model.data.reduce((count,id)=>count+Number(Boolean(id)),0).toLocaleString('ja-JP');
  status(label);render();
@@ -73,13 +76,17 @@ drop.addEventListener('dragleave',()=>drop.classList.remove('active'));
 drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('active');loadFile(e.dataTransfer.files[0]);});
 function updateSize(){$('size-value').textContent=size.value+' ブロック';}
 const usesJson=()=>mode==='structure'&&$('source').value==='json';
+const usesParts=()=>mode==='structure'&&$('source').value==='parts';
+const previewParts=initPartsEditor(next=>show(next,next.data.some(Boolean)?'パーツを編集中':'パーツを追加してください',false));
 function updateInput(){
- const json=usesJson();
+ const json=usesJson(),parts=usesParts();
  $('structure-source').hidden=mode!=='structure';
  $('json-input').hidden=!json;
- $('photo-input').hidden=json;
- $('input-heading').textContent=json?'設計図を入力':'画像を読み込む';
- $('privacy').textContent=json?'設計図はお使いのブラウザー内で処理されます':'画像はお使いのブラウザー内で処理されます';
+ $('parts-input').hidden=!parts;
+ $('photo-input').hidden=json||parts;
+ $('generate-settings').hidden=parts;
+ $('input-heading').textContent=parts?'パーツを配置':json?'設計図を入力':'画像を読み込む';
+ $('privacy').textContent=parts?'パーツの配置は3Dプレビューにすぐ反映されます':json?'設計図はお使いのブラウザー内で処理されます':'画像はお使いのブラウザー内で処理されます';
 }
 function blueprintError(message=''){
  const error=$('blueprint-error');
@@ -88,13 +95,13 @@ function blueprintError(message=''){
  $('blueprint').setAttribute('aria-invalid',String(Boolean(message)));
 }
 size.addEventListener('input',updateSize);
-$('source').addEventListener('change',()=>{updateInput();status('生成待ち');});
+$('source').addEventListener('change',()=>{updateInput();if(usesParts())previewParts();else status('生成待ち');});
 $('blueprint').addEventListener('input',()=>{blueprintError();status('生成待ち');});
 for(const button of document.querySelectorAll('[data-mode]'))button.addEventListener('click',()=>{
  mode=button.dataset.mode;
  for(const sibling of document.querySelectorAll('[data-mode]'))sibling.setAttribute('aria-pressed',String(sibling===button));
  size.max=mode==='mob'?20:96;updateSize();updateInput();
- status('生成待ち');
+ if(usesParts())previewParts();else status('生成待ち');
 });
 $('prompt-text').value=blueprintPrompt;
 $('show-prompt').onclick=()=>{
@@ -139,7 +146,7 @@ $('export').addEventListener('click',async()=>{
   const a=document.createElement('a');a.href=url;a.download=name;a.click();
   setTimeout(()=>URL.revokeObjectURL(url),5000);
  }catch(error){console.error(error);status('書き出しに失敗しました');}
- finally{button.disabled=false;}
+ finally{button.disabled=!voxels.length;}
 });
 function changeZoom(factor){zoom=Math.max(.45,Math.min(3,zoom*factor));render();}
 $('zoom-in').onclick=()=>changeZoom(1.2);
