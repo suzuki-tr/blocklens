@@ -42,6 +42,15 @@ export function initPartsEditor(onChange){
  const preset=$('part-preset'), list=$('part-list'), material=$('part-material');
  const inputs=[...coordinates,...dimensions].map(key=>[key,$('part-'+key)]);
  const option=(value,label)=>new Option(label,value);
+ function coordinateBounds(current){
+  for(let i=0;i<coordinates.length;i++){
+   const axis=coordinates[i], key='part-'+axis;
+   const max=limit-current[dimensions[i]];
+   $(key).max=max;
+   $(key+'-up').setAttribute('aria-disabled',String(current[axis]>=max));
+   $(key+'-down').setAttribute('aria-disabled',String(current[axis]<=0));
+  }
+ }
  preset.replaceChildren(...Object.entries(presets).map(([key,value])=>option(key,value.label)));
  material.replaceChildren(...Object.entries(materials).map(([key,label])=>option(key,label)));
  function fields(){
@@ -51,6 +60,7 @@ export function initPartsEditor(onChange){
   $('part-copy').disabled=parts.length>=maxParts;
   if(!current)return;
   for(const [key,input] of inputs)input.value=current[key];
+  coordinateBounds(current);
   $('part-material-label').hidden=current.operation==='cut';
   material.value=current.material;
  }
@@ -107,16 +117,28 @@ export function initPartsEditor(onChange){
  };
  list.onchange=fields;
  material.onchange=()=>{parts[list.selectedIndex].material=material.value;publish();};
- for(const [key,input] of inputs)input.onchange=()=>{
+ function setValue(key,requested,normalize){
   const current=parts[list.selectedIndex];
+  if(!current)return;
   const dimension=dimensions.indexOf(key);
   const isSize=dimension>=0;
   const complement=isSize?coordinates[dimension]:dimensions[coordinates.indexOf(key)];
-  const minimum=isSize?1:0;
-  const requested=input.valueAsNumber;
-  if(Number.isFinite(requested))current[key]=Math.max(minimum,Math.min(limit-current[complement],Math.round(requested)));
-  fields();publish();
- };
+  const previous=current[key];
+  if(Number.isFinite(requested))current[key]=Math.max(isSize?1:0,Math.min(limit-current[complement],Math.round(requested)));
+  if(normalize)fields();
+  else coordinateBounds(current);
+  if(current[key]!==previous)publish();
+ }
+ for(const [key,input] of inputs){
+  input.oninput=()=>setValue(key,input.valueAsNumber,false);
+  input.onchange=()=>setValue(key,input.valueAsNumber,true);
+ }
+ for(const axis of coordinates)for(const [suffix,step] of [['up',1],['down',-1]]){
+  $('part-'+axis+'-'+suffix).onclick=()=>{
+   const current=parts[list.selectedIndex];
+   if(current)setValue(axis,current[axis]+step,true);
+  };
+ }
  refresh(0);
  return publish;
 }

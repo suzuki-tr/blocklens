@@ -20,15 +20,27 @@ function draw(){
  canvas.width=Math.round(w*dpi);canvas.height=Math.round(h*dpi);
  ctx.setTransform(dpi,0,0,dpi,0,0);
  const c=Math.cos(angle),s=Math.sin(angle),pitch=Math.sin(elevation),vertical=Math.cos(elevation);
- const scale=Math.min(w*.81/(Math.abs(c)*model.w+Math.abs(s)*model.d),h*.85/(Math.abs(pitch)*(Math.abs(s)*model.w+Math.abs(c)*model.d)+model.h*vertical))*zoom;
+ const origin=model.origin??[0,0,0];
+ const [frameW,frameH,frameD]=[model.w,model.h,model.d].map((n,i)=>n+origin[i]);
+ const scale=Math.min(w*.81/(Math.abs(c)*frameW+Math.abs(s)*frameD),h*.85/(Math.abs(pitch)*(Math.abs(s)*frameW+Math.abs(c)*frameD)+frameH*vertical))*zoom;
  const centerX=w/2,centerY=h/2+3;
  const project=(x,y,z)=>{
-  x-=model.w/2;y-=model.h/2;z-=model.d/2;
+  x+=origin[0]-frameW/2;y+=origin[1]-frameH/2;z+=origin[2]-frameD/2;
   return [centerX+(x*c-z*s)*scale,centerY+((x*s+z*c)*pitch-y*vertical)*scale];
  };
  const shadow=ctx.createRadialGradient(w/2,h*.74,0,w/2,h*.74,w*.31*zoom);
  shadow.addColorStop(0,'#070c09aa');shadow.addColorStop(1,'#070c0900');
  ctx.save();ctx.translate(0,h*.74);ctx.scale(1,.4);ctx.translate(0,-h*.74);ctx.fillStyle=shadow;ctx.fillRect(0,0,w,h*2);ctx.restore();
+ if(model.origin){
+  const [x,y,z]=origin.map(n=>-n);
+  const start=project(x,y,z);
+  ctx.save();ctx.lineWidth=1;ctx.setLineDash([4,3]);
+  for(const [dx,dy,dz,color] of [[frameW,0,0,'#cf977c'],[0,frameH,0,'#b8f36d'],[0,0,frameD,'#91bed6']]){
+   ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(...start);
+   ctx.lineTo(...project(x+dx,y+dy,z+dz));ctx.stroke();
+  }
+  ctx.restore();
+ }
  const face=(id,light,noise,points)=>{
   ctx.fillStyle=color(id,light,noise);ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.45;
   ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();ctx.stroke();

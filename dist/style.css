@@ -3,3 +3,17 @@
 .input-method,.blueprint-label{display:block;font-size:12px;margin-bottom:6px}.input-method[hidden]{display:none}.input-method select,textarea{display:block;width:100%;margin-top:5px;padding:8px;border:1px solid #465648;border-radius:8px;background:#111713;color:var(--text);font:inherit}.input-note,.input-error{font-size:12px;line-height:1.5;margin:8px 0}.input-note{color:var(--muted)}.input-error{color:#ffb6a9}.blueprint-label{margin-top:10px}textarea{font:12px/1.55 ui-monospace,monospace;resize:vertical}textarea:focus-visible,select:focus-visible{outline:2px solid var(--green);outline-offset:2px}.prompt-actions{display:flex;align-items:center;gap:10px;margin-top:12px}.prompt-actions span{font-size:12px;color:var(--muted)}
 
 #structure-source select,#parts-input select,.part-fields input{display:block;width:100%;margin-top:5px;padding:7px;border:1px solid #465648;border-radius:8px;background:#111713;color:var(--text);font:inherit}.part-add,.part-actions{display:flex;align-items:end;gap:7px}.part-add label{flex:1;font-size:12px}.part-add button{white-space:nowrap}.part-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.part-fields label{font-size:11px;color:var(--muted)}.part-actions{flex-wrap:wrap;margin-top:10px}.part-actions button{font-size:11px;padding:6px 8px}.part-editor .input-note{font-size:11px}
+
+.coordinate-picker{display:grid;justify-items:stretch;gap:3px;margin-top:5px}
+.coordinate-picker button{min-height:32px;padding:3px;border:1px solid #465648;border-radius:7px;background:#263327;color:var(--green);font-size:11px;touch-action:manipulation}
+.coordinate-picker button:hover{border-color:var(--green)}
+.coordinate-picker button[aria-disabled=true]{opacity:.45;cursor:default}
+.coordinate-picker input{margin:0;text-align:center;appearance:textfield;font-size:16px}
+.coordinate-picker input::-webkit-inner-spin-button,.coordinate-picker input::-webkit-outer-spin-button{appearance:none;margin:0}
+.workspace:has(#parts-input:not([hidden])) .preview{position:sticky;top:12px;align-self:start}
+@media(max-width:650px){
+ .workspace:has(#parts-input:not([hidden])) .preview{order:-1;top:0;z-index:2}
+ .workspace:has(#parts-input:not([hidden])) .scene{min-height:clamp(100px,24svh,190px)}
+ .workspace:has(#parts-input:not([hidden])) .preview-head,.workspace:has(#parts-input:not([hidden])) .preview-foot{padding:7px 10px;min-height:0}
+ .coordinate-picker button{min-height:40px}
+}

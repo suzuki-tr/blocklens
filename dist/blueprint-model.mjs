@@ -15,6 +15,7 @@ export function renderParts(parts,size){
  const max=axes.map(axis=>Math.max(...positive.map(part=>part[axis+'1'])));
  const scale=size===undefined?1:size/Math.max(...max.map((n,i)=>n-min[i]));
  const model=grid(...max.map((n,i)=>Math.max(1,Math.ceil((n-min[i])*scale))));
+ if(size===undefined)model.origin=min;
  const ordered=[...positive.filter(part=>part.material!=='light_blue_stained_glass'),
   ...parts.filter(part=>part.operation==='cut'),
   ...positive.filter(part=>part.material==='light_blue_stained_glass')];

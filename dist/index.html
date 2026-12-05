@@ -36,11 +36,32 @@
 <div class="part-add"><label for="part-preset">パーツ見本<select id="part-preset"></select></label><button id="part-add" class="guide" type="button">＋ 追加</button></div>
 <label class="blueprint-label" for="part-list">配置済みパーツ<select id="part-list"></select></label>
 <div id="part-editor" class="part-editor">
-<p class="input-note">座標と大きさはブロック単位。＋Zが正面、＋Yが上です。</p>
+<p class="input-note">▲／▼で座標を1ブロックずつ調整できます。＋Yが上、＋Zが正面です。</p>
 <div class="part-fields">
-<label>X<input id="part-x" type="number" min="0" max="95" step="1"></label>
-<label>Y<input id="part-y" type="number" min="0" max="95" step="1"></label>
-<label>Z<input id="part-z" type="number" min="0" max="95" step="1"></label>
+<div class="coordinate">
+<label for="part-x">X</label>
+<div class="coordinate-picker">
+<button id="part-x-up" type="button" aria-label="X座標を1増やす">▲</button>
+<input id="part-x" type="number" inputmode="numeric" min="0" max="95" step="1">
+<button id="part-x-down" type="button" aria-label="X座標を1減らす">▼</button>
+</div>
+</div>
+<div class="coordinate">
+<label for="part-y">Y</label>
+<div class="coordinate-picker">
+<button id="part-y-up" type="button" aria-label="Y座標を1増やす">▲</button>
+<input id="part-y" type="number" inputmode="numeric" min="0" max="95" step="1">
+<button id="part-y-down" type="button" aria-label="Y座標を1減らす">▼</button>
+</div>
+</div>
+<div class="coordinate">
+<label for="part-z">Z</label>
+<div class="coordinate-picker">
+<button id="part-z-up" type="button" aria-label="Z座標を1増やす">▲</button>
+<input id="part-z" type="number" inputmode="numeric" min="0" max="95" step="1">
+<button id="part-z-down" type="button" aria-label="Z座標を1減らす">▼</button>
+</div>
+</div>
 <label>幅<input id="part-w" type="number" min="1" max="96" step="1"></label>
 <label>高さ<input id="part-h" type="number" min="1" max="96" step="1"></label>
 <label>奥行き<input id="part-d" type="number" min="1" max="96" step="1"></label>
