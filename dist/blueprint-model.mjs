@@ -1,4 +1,5 @@
 import {grid,palette} from './model.mjs';
+import {templateVoxel} from './part-templates.mjs';
 import {validateBlueprint} from './blueprint.mjs';
 
 export function blueprintModel(plan,size){
@@ -38,6 +39,11 @@ export function renderParts(parts,size){
     continue;
    }
    for(let y=0;y<h;y++){
+    if(part.model){
+     const block=templateVoxel(part.model,part.turn,x,y,z,w,h,d,id);
+     if(block)model.set(x0+x,y0+y,z0+z,block);
+     continue;
+    }
     if(part.operation==='shell'&&x>0&&x<w-1&&y>0&&y<h-1&&z>0&&z<d-1)continue;
     model.set(x0+x,y0+y,z0+z,id);
    }

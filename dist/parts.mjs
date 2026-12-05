@@ -1,4 +1,5 @@
 import {renderParts} from './blueprint-model.mjs';
+import {partTemplates} from './part-templates.mjs';
 
 const presets={
  room:{label:'部屋',operation:'shell',material:'stone_bricks',w:16,h:8,d:12},
@@ -8,19 +9,21 @@ const presets={
  roof:{label:'切妻屋根',operation:'gable-x',material:'deepslate_tiles',w:18,h:6,d:14},
  hip:{label:'寄棟屋根',operation:'hip',material:'deepslate_tiles',w:18,h:6,d:14},
  window:{label:'窓',operation:'solid',material:'light_blue_stained_glass',w:3,h:3,d:1},
- door:{label:'入口（開口）',operation:'cut',material:'stone_bricks',w:2,h:4,d:1}
+ door:{label:'入口（開口）',operation:'cut',material:'stone_bricks',w:2,h:4,d:1},
+ ...partTemplates
 };
 const materials={
  stone:'石',stone_bricks:'石レンガ',mossy_stone_bricks:'苔むした石レンガ',spruce_planks:'トウヒの板材',
  dark_oak_planks:'ダークオークの板材',white_concrete:'白いコンクリート',red_concrete:'赤いコンクリート',
  terracotta:'テラコッタ',calcite:'方解石',deepslate_tiles:'深層岩タイル',copper_block:'銅ブロック',
+ oak_log:'オークの原木',birch_log:'シラカバの原木',spruce_log:'トウヒの原木',
  light_blue_stained_glass:'空色の色付きガラス'
 };
 const coordinates=['x','y','z'];
 const dimensions=['w','h','d'];
 const limit=96;
 const maxParts=48;
-const part=(type,x=0,y=0,z=0)=>({...presets[type],type,x,y,z});
+const part=(type,x=0,y=0,z=0)=>({...presets[type],type,x,y,z,turn:0});
 
 export function exampleParts(){
  return [part('room',1,0,1),part('roof',0,8,0),part('door',8,1,12),
@@ -28,8 +31,8 @@ export function exampleParts(){
 }
 
 export function partsModel(parts){
- return renderParts(parts.map(({operation,material,x,y,z,w,h,d})=>({
-  operation,material,x0:x,y0:y,z0:z,x1:x+w,y1:y+h,z1:z+d
+ return renderParts(parts.map(({operation,material,model,turn,x,y,z,w,h,d})=>({
+  operation,material,model,turn,x0:x,y0:y,z0:z,x1:x+w,y1:y+h,z1:z+d
  })));
 }
 
@@ -97,6 +100,7 @@ export function initPartsEditor(onChange){
   [current.w,current.d]=[current.d,current.w];
   current.x=Math.min(current.x,limit-current.w);
   current.z=Math.min(current.z,limit-current.d);
+  if(current.model)current.turn=(current.turn+1)%4;
   if(current.operation==='gable-x')current.operation='gable-z';
   else if(current.operation==='gable-z')current.operation='gable-x';
   fields();publish();

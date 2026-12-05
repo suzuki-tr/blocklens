@@ -6,7 +6,8 @@ import {exportModel} from './export.mjs';
 
 const $=id=>document.getElementById(id);
 const canvas=$('view'),ctx=canvas.getContext('2d');
-const defaultAngle=.66;
+const defaultAngle=.66, defaultPitch=.51;
+let elevation=defaultPitch;
 let angle=defaultAngle, zoom=1, model=sample(), voxels=surface(model), bitmap, fileVersion=0;
 let mode='structure', outputMode='structure', scheduled=false, dragging;
 const size=$('size'), fileInput=$('file'), drop=$('drop');
@@ -18,8 +19,8 @@ function draw(){
  const dpi=Math.min(2,devicePixelRatio||1);
  canvas.width=Math.round(w*dpi);canvas.height=Math.round(h*dpi);
  ctx.setTransform(dpi,0,0,dpi,0,0);
- const c=Math.cos(angle),s=Math.sin(angle),pitch=.49,vertical=.87;
- const scale=Math.min(w*.81/(Math.abs(c)*model.w+Math.abs(s)*model.d),h*.85/(pitch*(Math.abs(s)*model.w+Math.abs(c)*model.d)+model.h*vertical))*zoom;
+ const c=Math.cos(angle),s=Math.sin(angle),pitch=Math.sin(elevation),vertical=Math.cos(elevation);
+ const scale=Math.min(w*.81/(Math.abs(c)*model.w+Math.abs(s)*model.d),h*.85/(Math.abs(pitch)*(Math.abs(s)*model.w+Math.abs(c)*model.d)+model.h*vertical))*zoom;
  const centerX=w/2,centerY=h/2+3;
  const project=(x,y,z)=>{
   x-=model.w/2;y-=model.h/2;z-=model.d/2;
@@ -32,22 +33,23 @@ function draw(){
   ctx.fillStyle=color(id,light,noise);ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.45;
   ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();ctx.stroke();
  };
- voxels.sort((a,b)=>((a.x-b.x)*s+(a.z-b.z)*c)+(a.y-b.y)*.8);
+ voxels.sort((a,b)=>((a.x-b.x)*s+(a.z-b.z)*c)*vertical+(a.y-b.y)*pitch);
  for(const {x,y,z,block,faces} of voxels){
   const showX=s>=0?faces[0]:faces[1],showZ=c>=0?faces[2]:faces[3];
-  if(!showX&&!showZ&&!faces[4])continue;
+  const showY=pitch>=0?faces[4]:faces[5];
+  if(!showX&&!showZ&&!showY)continue;
   const p=(dx,dy,dz)=>project(x+dx,y+dy,z+dz);
   const noise=((x*71+y*31+z*17)%19)-8;
   if(showX){const i=s>=0?1:0;face(block,.66,noise,[p(i,0,0),p(i,0,1),p(i,1,1),p(i,1,0)]);}
   if(showZ){const i=c>=0?1:0;face(block,.82,noise,[p(0,0,i),p(1,0,i),p(1,1,i),p(0,1,i)]);}
-  if(faces[4])face(block,1.04,noise,[p(0,1,0),p(1,1,0),p(1,1,1),p(0,1,1)]);
+  if(showY){const i=pitch>=0?1:0;face(block,i?1.04:.55,noise,[p(0,i,0),p(1,i,0),p(1,i,1),p(0,i,1)]);}
  }
 }
 function render(){if(!scheduled){scheduled=true;requestAnimationFrame(draw);}}
 function status(message){$('status').lastChild.textContent=' '+message;}
 function show(next,label,reset=true){
  model=next;voxels=surface(model);outputMode=mode;
- if(reset){zoom=1;angle=mode==='mob'?.24:defaultAngle;}
+ if(reset){zoom=1;angle=mode==='mob'?.24:defaultAngle;elevation=defaultPitch;}
  $('export').disabled=!voxels.length;
  $('dimensions').textContent=[model.w,model.h,model.d].join(' × ');
  $('count').textContent=model.data.reduce((count,id)=>count+Number(Boolean(id)),0).toLocaleString('ja-JP');
@@ -151,11 +153,28 @@ $('export').addEventListener('click',async()=>{
 function changeZoom(factor){zoom=Math.max(.45,Math.min(3,zoom*factor));render();}
 $('zoom-in').onclick=()=>changeZoom(1.2);
 $('zoom-out').onclick=()=>changeZoom(1/1.2);
-$('reset').onclick=()=>{angle=outputMode==='mob'?.24:defaultAngle;zoom=1;render();};
+$('reset').onclick=()=>{angle=outputMode==='mob'?.24:defaultAngle;zoom=1;elevation=defaultPitch;render();};
 $('guide').onclick=()=>$('help').showModal();
-canvas.addEventListener('pointerdown',e=>{dragging=e.clientX;canvas.setPointerCapture(e.pointerId);});
-canvas.addEventListener('pointermove',e=>{if(dragging!==undefined){angle+=(e.clientX-dragging)*.012;dragging=e.clientX;render();}});
-canvas.addEventListener('lostpointercapture',()=>{dragging=undefined;});
+function rotateView(dx,dy){
+ angle+=dx*.012;
+ elevation=Math.max(-1.45,Math.min(1.45,elevation+dy*.012));
+ render();
+}
+canvas.addEventListener('pointerdown',e=>{
+ if(dragging||e.button!==0)return;
+ dragging={id:e.pointerId,x:e.clientX,y:e.clientY};
+ canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove',e=>{
+ if(dragging?.id!==e.pointerId)return;
+ rotateView(e.clientX-dragging.x,e.clientY-dragging.y);
+ dragging.x=e.clientX;dragging.y=e.clientY;
+});
+canvas.addEventListener('lostpointercapture',e=>{if(dragging?.id===e.pointerId)dragging=undefined;});
+canvas.addEventListener('keydown',e=>{
+ const movement={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]}[e.key];
+ if(movement){e.preventDefault();rotateView(...movement);}
+});
 new ResizeObserver(render).observe(canvas);
 updateInput();
 show(model,'サンプル');

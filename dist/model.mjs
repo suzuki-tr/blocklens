@@ -10,12 +10,15 @@ export const palette = [
  ['green_concrete','#596b36'],['cyan_concrete','#338386'],['light_blue_concrete','#6db2d1'],
  ['blue_concrete','#415097'],['purple_concrete','#793fa0'],['magenta_concrete','#a850a0'],
  ['pink_concrete','#de90aa'],['terracotta','#ad765b'],['calcite','#eee9d9'],['deepslate_tiles','#35383e'],
- ['copper_block','#bc6c53'],['prismarine','#5b9992'],['light_blue_stained_glass','#80b9d0']
+ ['copper_block','#bc6c53'],['prismarine','#5b9992'],['light_blue_stained_glass','#80b9d0'],
+ ['oak_log','#735532'],['birch_log','#c8bd9f'],['spruce_log','#52412d'],
+ ['birch_leaves','#80994c'],['spruce_leaves','#385f50']
 ];
+const photoPaletteEnd=palette.findIndex(([name])=>name==='light_blue_stained_glass');
 const rgb = palette.map(([,hex])=>hex.slice(1).match(/../g).map(v=>parseInt(v,16)));
 function nearest(r,g,b){
  let best=Infinity, index=3;
- for(let i=11;i<rgb.length-1;i++){
+ for(let i=11;i<photoPaletteEnd;i++){
   const [pr,pg,pb]=rgb[i], distance=2*(r-pr)**2+3*(g-pg)**2+(b-pb)**2;
   if(distance<best){best=distance;index=i;}
  }
@@ -93,7 +96,7 @@ export function surface(m){
  for(let y=0;y<m.h;y++)for(let z=0;z<m.d;z++)for(let x=0;x<m.w;x++){
   const block=m.get(x,y,z);
   if(!block)continue;
-  const faces=[!m.get(x+1,y,z),!m.get(x-1,y,z),!m.get(x,y,z+1),!m.get(x,y,z-1),!m.get(x,y+1,z)];
+  const faces=[!m.get(x+1,y,z),!m.get(x-1,y,z),!m.get(x,y,z+1),!m.get(x,y,z-1),!m.get(x,y+1,z),!m.get(x,y-1,z)];
   if(faces.some(Boolean))result.push({x,y,z,block,faces});
  }
  return result;

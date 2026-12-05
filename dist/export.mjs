@@ -63,7 +63,8 @@ function bedrockNbt(root){
 
 function permutation(id){
  const [name]=palette[id][0].split('[');
- const states=name==='oak_leaves'?{persistent_bit:tag('byte',1),update_bit:tag('byte',0)}:{};
+ const states=name.endsWith('_leaves')?{persistent_bit:tag('byte',1),update_bit:tag('byte',0)}:{};
+ if(name.endsWith('_log'))states.pillar_axis=str('y');
  if(name==='water')states.liquid_depth=int(0);
  return {name:str('minecraft:'+(name==='terracotta'?'hardened_clay':name)),states:compound(states),version:int(18168865)};
 }
