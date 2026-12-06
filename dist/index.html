@@ -36,13 +36,13 @@
 <div class="part-add"><label for="part-preset">パーツ見本<select id="part-preset"></select></label><button id="part-add" class="guide" type="button">＋ 追加</button></div>
 <label class="blueprint-label" for="part-list">配置済みパーツ<select id="part-list"></select></label>
 <div id="part-editor" class="part-editor">
-<p class="input-note">▲／▼で座標を1ブロックずつ調整できます。＋Yが上、＋Zが正面です。</p>
+<p class="input-note">▲／▼で座標を1ブロックずつ調整できます。負の座標も使えます。＋Yが上、＋Zが正面です。</p>
 <div class="part-fields">
 <div class="coordinate">
 <label for="part-x">X</label>
 <div class="coordinate-picker">
 <button id="part-x-up" type="button" aria-label="X座標を1増やす">▲</button>
-<input id="part-x" type="number" inputmode="numeric" min="0" max="95" step="1">
+<input id="part-x" type="number" inputmode="text" min="-96" max="95" step="1">
 <button id="part-x-down" type="button" aria-label="X座標を1減らす">▼</button>
 </div>
 </div>
@@ -50,7 +50,7 @@
 <label for="part-y">Y</label>
 <div class="coordinate-picker">
 <button id="part-y-up" type="button" aria-label="Y座標を1増やす">▲</button>
-<input id="part-y" type="number" inputmode="numeric" min="0" max="95" step="1">
+<input id="part-y" type="number" inputmode="text" min="-96" max="95" step="1">
 <button id="part-y-down" type="button" aria-label="Y座標を1減らす">▼</button>
 </div>
 </div>
@@ -58,7 +58,7 @@
 <label for="part-z">Z</label>
 <div class="coordinate-picker">
 <button id="part-z-up" type="button" aria-label="Z座標を1増やす">▲</button>
-<input id="part-z" type="number" inputmode="numeric" min="0" max="95" step="1">
+<input id="part-z" type="number" inputmode="text" min="-96" max="95" step="1">
 <button id="part-z-down" type="button" aria-label="Z座標を1減らす">▼</button>
 </div>
 </div>
@@ -84,7 +84,7 @@
 </section>
 <section class="panel preview" aria-label="生成プレビュー">
 <div class="preview-head"><h2><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg> 3D プレビュー</h2><span id="status" class="badge" role="status"><i></i> サンプル</span></div>
-<div class="scene"><canvas id="view" tabindex="0" role="img" aria-label="生成されたブロック作品。矢印キーで回転"></canvas><div class="view-hint">上下左右にドラッグで回転</div><div class="view-actions"><button id="zoom-out" aria-label="縮小">−</button><button id="zoom-in" aria-label="拡大">＋</button><button id="reset" aria-label="表示をリセット">⟳</button></div></div>
+<div class="scene"><canvas id="view" tabindex="0" role="img" aria-label="生成されたブロック作品。矢印キーで回転、Shiftと矢印キーで移動"></canvas><div class="view-hint">ドラッグで回転。2本指またはShift＋ドラッグで移動</div><div class="view-actions"><button id="zoom-out" aria-label="縮小">−</button><button id="zoom-in" aria-label="拡大">＋</button><button id="reset" aria-label="表示をリセット">⟳</button></div></div>
 <div class="preview-foot"><div class="stats"><div><small>サイズ</small><strong id="dimensions"></strong></div><div><small>ブロック数</small><strong id="count"></strong></div></div><button id="export" class="export"><span>↓</span> ダウンロード</button></div>
 </section>
 </div>

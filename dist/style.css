@@ -17,3 +17,4 @@
  .workspace:has(#parts-input:not([hidden])) .preview-head,.workspace:has(#parts-input:not([hidden])) .preview-foot{padding:7px 10px;min-height:0}
  .coordinate-picker button{min-height:40px}
 }
+.view-hint{max-width:calc(100% - 128px);line-height:1.35}

@@ -21,7 +21,7 @@ const materials={
 };
 const coordinates=['x','y','z'];
 const dimensions=['w','h','d'];
-const limit=96;
+const limit=96, minCoordinate=-96;
 const maxParts=48;
 const part=(type,x=0,y=0,z=0)=>({...presets[type],type,x,y,z,turn:0});
 
@@ -48,7 +48,7 @@ export function initPartsEditor(onChange){
    const max=limit-current[dimensions[i]];
    $(key).max=max;
    $(key+'-up').setAttribute('aria-disabled',String(current[axis]>=max));
-   $(key+'-down').setAttribute('aria-disabled',String(current[axis]<=0));
+   $(key+'-down').setAttribute('aria-disabled',String(current[axis]<=minCoordinate));
   }
  }
  preset.replaceChildren(...Object.entries(presets).map(([key,value])=>option(key,value.label)));
@@ -81,7 +81,7 @@ export function initPartsEditor(onChange){
   const next=part(type);
   const room=parts.find(item=>item.type==='room');
   if(room&&(type==='roof'||type==='hip')){
-   Object.assign(next,{x:Math.max(0,room.x-1),y:room.y+room.h,z:Math.max(0,room.z-1),w:room.w+2,d:room.d+2});
+   Object.assign(next,{x:room.x-1,y:room.y+room.h,z:room.z-1,w:room.w+2,d:room.d+2});
   }else if(room&&(type==='door'||type==='window')){
    Object.assign(next,{x:room.x+Math.floor((room.w-next.w)/2),y:room.y+(type==='door'?1:3),z:room.z+room.d-1});
   }else{
@@ -90,7 +90,7 @@ export function initPartsEditor(onChange){
   for(let i=0;i<coordinates.length;i++){
    const axis=coordinates[i],dimension=dimensions[i];
    next[dimension]=Math.min(limit,next[dimension]);
-   next[axis]=Math.max(0,Math.min(limit-next[dimension],next[axis]));
+   next[axis]=Math.max(minCoordinate,Math.min(limit-next[dimension],next[axis]));
   }
   add(next);
  };
@@ -98,7 +98,7 @@ export function initPartsEditor(onChange){
   const copy={...parts[list.selectedIndex]};
   const nextX=copy.x+copy.w;
   if(nextX+copy.w<=limit)copy.x=nextX;
-  else copy.x=Math.max(0,copy.x-copy.w);
+  else copy.x=Math.max(minCoordinate,copy.x-copy.w);
   add(copy);
  };
  $('part-remove').onclick=()=>{
@@ -124,7 +124,8 @@ export function initPartsEditor(onChange){
   const isSize=dimension>=0;
   const complement=isSize?coordinates[dimension]:dimensions[coordinates.indexOf(key)];
   const previous=current[key];
-  if(Number.isFinite(requested))current[key]=Math.max(isSize?1:0,Math.min(limit-current[complement],Math.round(requested)));
+  const maximum=Math.min(limit,limit-current[complement]);
+  if(Number.isFinite(requested))current[key]=Math.max(isSize?1:minCoordinate,Math.min(maximum,Math.round(requested)));
   if(normalize)fields();
   else coordinateBounds(current);
   if(current[key]!==previous)publish();

@@ -7,9 +7,10 @@ import {exportModel} from './export.mjs';
 const $=id=>document.getElementById(id);
 const canvas=$('view'),ctx=canvas.getContext('2d');
 const defaultAngle=.66, defaultPitch=.51;
-let elevation=defaultPitch;
+let elevation=defaultPitch, panX=0, panY=0;
+const pointers=new Map();
 let angle=defaultAngle, zoom=1, model=sample(), voxels=surface(model), bitmap, fileVersion=0;
-let mode='structure', outputMode='structure', scheduled=false, dragging;
+let mode='structure', outputMode='structure', scheduled=false;
 const size=$('size'), fileInput=$('file'), drop=$('drop');
 
 function draw(){
@@ -21,23 +22,27 @@ function draw(){
  ctx.setTransform(dpi,0,0,dpi,0,0);
  const c=Math.cos(angle),s=Math.sin(angle),pitch=Math.sin(elevation),vertical=Math.cos(elevation);
  const origin=model.origin??[0,0,0];
- const [frameW,frameH,frameD]=[model.w,model.h,model.d].map((n,i)=>n+origin[i]);
+ const frameMin=origin.map(n=>Math.min(0,n));
+ const frameMax=[model.w,model.h,model.d].map((n,i)=>Math.max(0,n+origin[i]));
+ const [frameW,frameH,frameD]=frameMax.map((n,i)=>n-frameMin[i]);
+ const [offsetX,offsetY,offsetZ]=origin.map((n,i)=>n-(frameMin[i]+frameMax[i])/2);
  const scale=Math.min(w*.81/(Math.abs(c)*frameW+Math.abs(s)*frameD),h*.85/(Math.abs(pitch)*(Math.abs(s)*frameW+Math.abs(c)*frameD)+frameH*vertical))*zoom;
- const centerX=w/2,centerY=h/2+3;
+ const centerX=w/2+panX,centerY=h/2+3+panY;
  const project=(x,y,z)=>{
-  x+=origin[0]-frameW/2;y+=origin[1]-frameH/2;z+=origin[2]-frameD/2;
+  x+=offsetX;y+=offsetY;z+=offsetZ;
   return [centerX+(x*c-z*s)*scale,centerY+((x*s+z*c)*pitch-y*vertical)*scale];
  };
- const shadow=ctx.createRadialGradient(w/2,h*.74,0,w/2,h*.74,w*.31*zoom);
+ const shadow=ctx.createRadialGradient(centerX,h*.74+panY,0,centerX,h*.74+panY,w*.31*zoom);
  shadow.addColorStop(0,'#070c09aa');shadow.addColorStop(1,'#070c0900');
- ctx.save();ctx.translate(0,h*.74);ctx.scale(1,.4);ctx.translate(0,-h*.74);ctx.fillStyle=shadow;ctx.fillRect(0,0,w,h*2);ctx.restore();
+ ctx.save();ctx.translate(0,h*.74+panY);ctx.scale(1,.4);ctx.translate(0,-h*.74-panY);ctx.fillStyle=shadow;ctx.fillRect(0,0,w,h*2);ctx.restore();
  if(model.origin){
   const [x,y,z]=origin.map(n=>-n);
-  const start=project(x,y,z);
   ctx.save();ctx.lineWidth=1;ctx.setLineDash([4,3]);
-  for(const [dx,dy,dz,color] of [[frameW,0,0,'#cf977c'],[0,frameH,0,'#b8f36d'],[0,0,frameD,'#91bed6']]){
-   ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(...start);
-   ctx.lineTo(...project(x+dx,y+dy,z+dz));ctx.stroke();
+  for(const [axis,color] of ['#cf977c','#b8f36d','#91bed6'].entries()){
+   const from=[x,y,z],to=[x,y,z];
+   from[axis]+=frameMin[axis];to[axis]+=frameMax[axis];
+   ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(...project(...from));
+   ctx.lineTo(...project(...to));ctx.stroke();
   }
   ctx.restore();
  }
@@ -61,7 +66,7 @@ function render(){if(!scheduled){scheduled=true;requestAnimationFrame(draw);}}
 function status(message){$('status').lastChild.textContent=' '+message;}
 function show(next,label,reset=true){
  model=next;voxels=surface(model);outputMode=mode;
- if(reset){zoom=1;angle=mode==='mob'?.24:defaultAngle;elevation=defaultPitch;}
+ if(reset)resetView(mode);
  $('export').disabled=!voxels.length;
  $('dimensions').textContent=[model.w,model.h,model.d].join(' × ');
  $('count').textContent=model.data.reduce((count,id)=>count+Number(Boolean(id)),0).toLocaleString('ja-JP');
@@ -165,27 +170,44 @@ $('export').addEventListener('click',async()=>{
 function changeZoom(factor){zoom=Math.max(.45,Math.min(3,zoom*factor));render();}
 $('zoom-in').onclick=()=>changeZoom(1.2);
 $('zoom-out').onclick=()=>changeZoom(1/1.2);
-$('reset').onclick=()=>{angle=outputMode==='mob'?.24:defaultAngle;zoom=1;elevation=defaultPitch;render();};
+function resetView(type){
+ angle=type==='mob'?.24:defaultAngle;zoom=1;elevation=defaultPitch;panX=0;panY=0;
+}
+$('reset').onclick=()=>{resetView(outputMode);render();};
 $('guide').onclick=()=>$('help').showModal();
 function rotateView(dx,dy){
  angle+=dx*.012;
  elevation=Math.max(-1.45,Math.min(1.45,elevation+dy*.012));
  render();
 }
+function panView(dx,dy){panX+=dx;panY+=dy;render();}
 canvas.addEventListener('pointerdown',e=>{
- if(dragging||e.button!==0)return;
- dragging={id:e.pointerId,x:e.clientX,y:e.clientY};
+ if(e.button!==0||pointers.size>=2)return;
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove',e=>{
- if(dragging?.id!==e.pointerId)return;
- rotateView(e.clientX-dragging.x,e.clientY-dragging.y);
- dragging.x=e.clientX;dragging.y=e.clientY;
+ const pointer=pointers.get(e.pointerId);
+ if(!pointer)return;
+ const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;
+ pointer.x=e.clientX;pointer.y=e.clientY;
+ // Half of each finger's displacement is the change in their shared midpoint.
+ if(pointers.size===2)panView(dx/2,dy/2);
+ else if(e.shiftKey)panView(dx,dy);
+ else rotateView(dx,dy);
 });
-canvas.addEventListener('lostpointercapture',e=>{if(dragging?.id===e.pointerId)dragging=undefined;});
+for(const event of ['pointerup','pointercancel','lostpointercapture']){
+ canvas.addEventListener(event,e=>pointers.delete(e.pointerId));
+}
+canvas.addEventListener('wheel',e=>{
+ if(e.ctrlKey)return;
+ e.preventDefault();
+ const scale=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1;
+ panView(-e.deltaX*scale,-e.deltaY*scale);
+},{passive:false});
 canvas.addEventListener('keydown',e=>{
  const movement={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]}[e.key];
- if(movement){e.preventDefault();rotateView(...movement);}
+ if(movement){e.preventDefault();(e.shiftKey?panView:rotateView)(...movement);}
 });
 new ResizeObserver(render).observe(canvas);
 updateInput();
